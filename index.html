@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>流水账</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;background:#f5f5f0;color:#1a1a18;min-height:100vh}
+.top-bar{background:#fff;border-bottom:0.5px solid #e0ddd5;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+.top-bar h1{font-size:17px;font-weight:500}
+.export-btn{height:32px;padding:0 12px;font-size:13px;border-radius:8px;border:0.5px solid #c8c5be;background:#fff;color:#444;cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 16px}
+.stat{background:#fff;border-radius:10px;padding:10px 12px;text-align:center}
+.stat-label{font-size:11px;color:#888;margin-bottom:4px}
+.stat-val{font-size:18px;font-weight:500}
+.income{color:#0a6e4e}.expense{color:#8c3820}
+.form-section{background:#fff;margin:0 16px 12px;border-radius:12px;padding:14px}
+.form-section h2{font-size:14px;font-weight:500;color:#888;margin-bottom:12px}
+.field{margin-bottom:10px}
+.field label{font-size:12px;color:#888;display:block;margin-bottom:4px}
+.field input,.field select{width:100%;height:40px;font-size:15px;border:0.5px solid #ddd;border-radius:8px;padding:0 12px;background:#fff;color:#1a1a18;-webkit-appearance:none;appearance:none}
+.field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23999' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.add-btn{width:100%;height:44px;font-size:16px;font-weight:500;border-radius:10px;border:none;background:#1a6e4e;color:#fff;cursor:pointer;margin-top:4px}
+.add-btn:active{opacity:0.85}
+.filter-section{padding:0 16px 8px;display:flex;gap:8px;overflow-x:auto}
+.filter-section::-webkit-scrollbar{display:none}
+.filter-section select,.filter-section input{height:34px;font-size:13px;border:0.5px solid #ddd;border-radius:8px;padding:0 10px;background:#fff;color:#1a1a18;-webkit-appearance:none;appearance:none;white-space:nowrap;flex-shrink:0}
+.filter-section select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23999' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;padding-right:24px}
+.filter-section input{width:100px}
+.list-section{padding:0 16px 80px}
+.day-group{margin-bottom:12px}
+.day-label{font-size:12px;color:#888;margin-bottom:6px;padding-left:2px}
+.entry-card{background:#fff;border-radius:10px;margin-bottom:1px;padding:12px 14px;display:flex;align-items:center;gap:12px}
+.entry-card:first-of-type{border-radius:10px 10px 4px 4px}
+.entry-card:last-of-type{border-radius:4px 4px 10px 10px}
+.entry-card:only-of-type{border-radius:10px}
+.entry-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.icon-income{background:#e1f5ee}
+.icon-expense{background:#faece7}
+.entry-info{flex:1;min-width:0}
+.entry-note{font-size:15px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.entry-cat{font-size:12px;color:#999;margin-top:2px}
+.entry-amount{font-size:16px;font-weight:500;flex-shrink:0}
+.entry-del{width:30px;height:30px;border:none;background:none;font-size:18px;color:#ccc;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:6px;flex-shrink:0}
+.entry-del:active{background:#f5ece8;color:#8c3820}
+.empty{text-align:center;padding:40px 20px;color:#bbb;font-size:14px}
+.empty-icon{font-size:48px;margin-bottom:8px}
+.type-toggle{display:flex;background:#f0ede8;border-radius:8px;padding:3px;gap:2px}
+.type-btn{flex:1;height:34px;font-size:14px;border:none;border-radius:6px;background:transparent;color:#888;cursor:pointer;transition:all 0.15s}
+.type-btn.active-income{background:#fff;color:#0a6e4e;font-weight:500;box-shadow:0 1px 3px rgba(0,0,0,0.08)}
+.type-btn.active-expense{background:#fff;color:#8c3820;font-weight:500;box-shadow:0 1px 3px rgba(0,0,0,0.08)}
+.shake{animation:shake 0.3s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <h1>📒 流水账</h1>
+  <button class="export-btn" onclick="exportCSV()">导出 CSV</button>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="stat-label">总收入</div><div class="stat-val income" id="s-income">¥0</div></div>
+  <div class="stat"><div class="stat-label">总支出</div><div class="stat-val expense" id="s-expense">¥0</div></div>
+  <div class="stat"><div class="stat-label">结余</div><div class="stat-val" id="s-balance">¥0</div></div>
+</div>
+
+<div class="form-section">
+  <h2>添加记录</h2>
+  <div class="field">
+    <label>类型</label>
+    <div class="type-toggle">
+      <button class="type-btn active-income" id="btn-income" onclick="setType('income')">＋ 收入</button>
+      <button class="type-btn" id="btn-expense" onclick="setType('expense')">－ 支出</button>
+    </div>
+  </div>
+  <div class="row2">
+    <div class="field">
+      <label>日期</label>
+      <input type="date" id="f-date">
+    </div>
+    <div class="field">
+      <label>金额 (¥)</label>
+      <input type="number" id="f-amount" placeholder="0.00" min="0" step="0.01" inputmode="decimal">
+    </div>
+  </div>
+  <div class="row2">
+    <div class="field">
+      <label>分类</label>
+      <select id="f-cat"></select>
+    </div>
+    <div class="field">
+      <label>备注</label>
+      <input type="text" id="f-note" placeholder="可选">
+    </div>
+  </div>
+  <button class="add-btn" onclick="addEntry()">记账</button>
+</div>
+
+<div class="filter-section">
+  <select id="filter-type" onchange="render()">
+    <option value="all">全部类型</option>
+    <option value="income">收入</option>
+    <option value="expense">支出</option>
+  </select>
+  <select id="filter-cat" onchange="render()"><option value="all">所有分类</option></select>
+  <input type="text" id="filter-search" placeholder="搜索..." oninput="render()">
+</div>
+
+<div class="list-section" id="list-section"></div>
+
+<script>
+const CAT_INCOME = ['工资','奖金','兼职','理财','红包','其他收入'];
+const CAT_EXPENSE = ['餐饮','交通','购物','房租','娱乐','医疗','日用','其他支出'];
+const CAT_ICONS = {工资:'💼',奖金:'🎉',兼职:'💻',理财:'📈',红包:'🧧',其他收入:'💰',餐饮:'🍜',交通:'🚌',购物:'🛍️',房租:'🏠',娱乐:'🎮',医疗:'💊',日用:'🧴',其他支出:'📦'};
+
+let currentType = 'income';
+let entries = JSON.parse(localStorage.getItem('ledger_v2') || '[]');
+
+function today(){return new Date().toISOString().slice(0,10)}
+document.getElementById('f-date').value = today();
+updateCatSelect();
+
+function setType(t){
+  currentType = t;
+  document.getElementById('btn-income').className = 'type-btn' + (t==='income'?' active-income':'');
+  document.getElementById('btn-expense').className = 'type-btn' + (t==='expense'?' active-expense':'');
+  updateCatSelect();
+}
+
+function updateCatSelect(){
+  const cats = currentType === 'income' ? CAT_INCOME : CAT_EXPENSE;
+  const sel = document.getElementById('f-cat');
+  sel.innerHTML = cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+}
+
+function save(){localStorage.setItem('ledger_v2', JSON.stringify(entries))}
+
+function fmt(n){return '¥'+Number(n).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+
+function addEntry(){
+  const date = document.getElementById('f-date').value;
+  const amount = parseFloat(document.getElementById('f-amount').value);
+  const cat = document.getElementById('f-cat').value;
+  const note = document.getElementById('f-note').value.trim() || cat;
+  if(!date || isNaN(amount) || amount <= 0){
+    const el = document.getElementById('f-amount');
+    el.style.borderColor='#E24B4A';
+    el.classList.add('shake');
+    setTimeout(()=>{el.style.borderColor='';el.classList.remove('shake')},800);
+    return;
+  }
+  entries.unshift({id:Date.now(),date,note,cat,amount,type:currentType});
+  save();
+  document.getElementById('f-amount').value='';
+  document.getElementById('f-note').value='';
+  updateFilterCat();
+  render();
+}
+
+function deleteEntry(id){
+  if(confirm('删除这条记录？')){
+    entries = entries.filter(e=>e.id!==id);
+    save();
+    updateFilterCat();
+    render();
+  }
+}
+
+function updateFilterCat(){
+  const sel = document.getElementById('filter-cat');
+  const cur = sel.value;
+  const cats = [...new Set(entries.map(e=>e.cat))];
+  sel.innerHTML = '<option value="all">所有分类</option>' + cats.map(c=>`<option value="${c}"${c===cur?' selected':''}>${c}</option>`).join('');
+}
+
+function render(){
+  const typeF = document.getElementById('filter-type').value;
+  const catF = document.getElementById('filter-cat').value;
+  const search = document.getElementById('filter-search').value.toLowerCase();
+
+  let filtered = entries.filter(e=>{
+    if(typeF!=='all' && e.type!==typeF) return false;
+    if(catF!=='all' && e.cat!==catF) return false;
+    if(search && !e.note.toLowerCase().includes(search) && !e.cat.includes(search)) return false;
+    return true;
+  });
+
+  const ti = entries.filter(e=>e.type==='income').reduce((s,e)=>s+e.amount,0);
+  const te = entries.filter(e=>e.type==='expense').reduce((s,e)=>s+e.amount,0);
+  document.getElementById('s-income').textContent = fmt(ti);
+  document.getElementById('s-expense').textContent = fmt(te);
+  const bal = ti - te;
+  const bel = document.getElementById('s-balance');
+  bel.textContent = (bal<0?'-':'')+fmt(Math.abs(bal));
+  bel.style.color = bal>=0 ? '#0a6e4e' : '#8c3820';
+
+  const sec = document.getElementById('list-section');
+  if(!filtered.length){
+    sec.innerHTML='<div class="empty"><div class="empty-icon">📭</div>暂无记录</div>';
+    return;
+  }
+
+  const groups = {};
+  filtered.forEach(e=>{
+    if(!groups[e.date]) groups[e.date]=[];
+    groups[e.date].push(e);
+  });
+
+  sec.innerHTML = Object.keys(groups).sort((a,b)=>b.localeCompare(a)).map(date=>`
+    <div class="day-group">
+      <div class="day-label">${date}</div>
+      ${groups[date].map(e=>`
+        <div class="entry-card">
+          <div class="entry-icon ${e.type==='income'?'icon-income':'icon-expense'}">${CAT_ICONS[e.cat]||'💸'}</div>
+          <div class="entry-info">
+            <div class="entry-note">${e.note}</div>
+            <div class="entry-cat">${e.cat}</div>
+          </div>
+          <div class="entry-amount" style="color:${e.type==='income'?'#0a6e4e':'#8c3820'}">${e.type==='income'?'+':'-'}${fmt(e.amount)}</div>
+          <button class="entry-del" onclick="deleteEntry(${e.id})" aria-label="删除">×</button>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+}
+
+function exportCSV(){
+  const bom = '﻿';
+  const header = '日期,备注,分类,类型,金额\n';
+  const rows = entries.map(e=>`${e.date},"${e.note}",${e.cat},${e.type==='income'?'收入':'支出'},${e.amount}`).join('\n');
+  const blob = new Blob([bom+header+rows],{type:'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download='流水账.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+updateFilterCat();
+render();
+</script>
+</body>
+</html>
